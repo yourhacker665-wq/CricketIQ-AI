@@ -5,3 +5,4 @@ opencv-python-headless
 mediapipe
 ultralytics
 imageio-ffmpeg
+lap>=0.5.12
