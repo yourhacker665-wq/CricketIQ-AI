@@ -1,8 +1,13 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
 streamlit
-pandas
-numpy
-opencv-python-headless
-mediapipe
-ultralytics
-imageio-ffmpeg
-lap>=0.5.12
+numpy==1.26.4
+pandas==2.2.3
+opencv-python==4.10.0.84
+mediapipe==0.10.21
+ultralytics==8.3.40
+torch==2.6.0+cpu
+torchvision==0.21.0+cpu
+protobuf==4.25.6
+imageio-ffmpeg==0.5.1
+lap==0.5.12
