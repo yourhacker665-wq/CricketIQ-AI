@@ -170,6 +170,55 @@ def _bbox_from_result(result, frame_shape):
     return bbox, track_id
 
 
+
+def _prepare_cloud_video(video_path, output_dir, view_name):
+    """Downscale and cap analysis FPS while preserving full action duration."""
+    output_dir = Path(output_dir)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    safe_name = VIEW_OUTPUT_MAP.get(view_name, "view")
+    prepared_path = output_dir / f"analysis_input_{safe_name}.mp4"
+    cap = cv2.VideoCapture(str(video_path))
+    if not cap.isOpened():
+        raise RuntimeError(f"{view_name}: cannot open uploaded video.")
+    source_fps = cap.get(cv2.CAP_PROP_FPS)
+    if not source_fps or not math.isfinite(source_fps) or source_fps < 1:
+        source_fps = 30.0
+    width = int(cap.get(cv2.CAP_PROP_FRAME_WIDTH))
+    height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT))
+    if width < 2 or height < 2:
+        cap.release()
+        raise RuntimeError(f"{view_name}: invalid video dimensions.")
+    scale = min(1.0, 960.0 / float(max(width, height)))
+    out_w = max(2, int(round(width * scale))) // 2 * 2
+    out_h = max(2, int(round(height * scale))) // 2 * 2
+    stride = max(1, int(math.ceil(source_fps / 24.0)))
+    writer = cv2.VideoWriter(
+        str(prepared_path), cv2.VideoWriter_fourcc(*"mp4v"),
+        source_fps / stride, (out_w, out_h)
+    )
+    if not writer.isOpened():
+        cap.release()
+        raise RuntimeError(f"{view_name}: optimized video writer failed.")
+    index = written = 0
+    try:
+        while True:
+            ok, frame = cap.read()
+            if not ok:
+                break
+            if index % stride == 0:
+                if frame.shape[1] != out_w or frame.shape[0] != out_h:
+                    frame = cv2.resize(frame, (out_w, out_h), interpolation=cv2.INTER_AREA)
+                writer.write(frame)
+                written += 1
+            index += 1
+    finally:
+        cap.release()
+        writer.release()
+    if written == 0 or not prepared_path.is_file() or prepared_path.stat().st_size < 1000:
+        raise RuntimeError(f"{view_name}: optimized video could not be created.")
+    return prepared_path
+
+
 def _scan_target_track(video_path, yolo_model, progress_callback=None):
     cap = cv2.VideoCapture(str(video_path))
     if not cap.isOpened():
@@ -920,6 +969,13 @@ def process_uploaded_views(
         raise ValueError(
             "Uploaded video file path nahi mila. Videos dobara upload karo."
         )
+
+    # Reduce cloud workload before importing/loading the AI models.
+    prepared_items = []
+    for view_name, video_path in valid_items:
+        prepared = _prepare_cloud_video(video_path, output_dir / "optimized_inputs", view_name)
+        prepared_items.append((view_name, str(prepared)))
+    valid_items = prepared_items
 
     if progress_callback:
         progress_callback(
