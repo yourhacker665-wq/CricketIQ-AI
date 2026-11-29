@@ -195,8 +195,8 @@ def _scan_target_track(video_path, yolo_model, progress_callback=None):
                 classes=[0],
                 conf=0.25,
                 iou=0.50,
-                imgsz=960,
-                max_det=30,
+                imgsz=640,
+                max_det=10,
                 verbose=False
             )[0]
 
