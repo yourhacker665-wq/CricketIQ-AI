@@ -12,12 +12,9 @@ import pandas as pd
 import streamlit as st
 import streamlit.components.v1 as components
 
-try:
-    import adaptive_video_processor_technique as processor
-    PROCESSOR_IMPORT_ERROR = None
-except Exception as import_error:
-    processor = None
-    PROCESSOR_IMPORT_ERROR = str(import_error)
+# Load the heavy AI stack only when the user starts an analysis.
+# This keeps the public dashboard lightweight on Streamlit Cloud.
+processor = None
 
 st.set_page_config(page_title="CricketIQ AI - Technique", page_icon="🏏", layout="wide")
 BASE_DIR = Path(__file__).resolve().parent
@@ -606,13 +603,16 @@ if section == "360° Technique Overview":
                     + ", ".join(missing)
                 )
 
-            elif PROCESSOR_IMPORT_ERROR:
-                st.error(
-                    "Processor could not be loaded: "
-                    + PROCESSOR_IMPORT_ERROR
-                )
-
             else:
+                try:
+                    import adaptive_video_processor_technique as processor
+                except Exception as import_error:
+                    st.error(
+                        "AI processor could not be loaded: "
+                        + str(import_error)
+                    )
+                    st.stop()
+
                 st.session_state.analysis_run_dir = ""
                 st.session_state.player_name = (
                     player_name_input.strip() or "Player"
