@@ -451,6 +451,7 @@ def ensure_browser_video(path):
 
 
 def show_four_videos(run_dir):
+    """Render output videos through Streamlit's media handler, not base64 HTML."""
     st.subheader("🎥 360° Bowling Video Analysis")
 
     if not shutil.which("ffmpeg"):
@@ -462,155 +463,19 @@ def show_four_videos(run_dir):
                 "Install `ffmpeg` or `imageio-ffmpeg` if a browser player shows 0:00 or fails to play."
             )
 
-    cards = ""
+    view_items = list(VIEWS.items())
+    columns = st.columns(2)
 
-    for i, (name, info) in enumerate(VIEWS.items()):
+    for index, (name, info) in enumerate(view_items):
         path = Path(run_dir) / info[1]
-
-        if path.is_file() and path.stat().st_size > 0:
-            browser_path = ensure_browser_video(path)
-
-            try:
-                encoded = base64.b64encode(
-                    browser_path.read_bytes()
-                ).decode("ascii")
-
-                video_html = (
-                    f'<video id="video{i}" controls muted '
-                    f'playsinline preload="metadata">'
-                    f'<source src="data:video/mp4;base64,{encoded}" '
-                    f'type="video/mp4">'
-                    "MP4 playback unsupported by this browser."
-                    "</video>"
-                )
-
-            except Exception:
-                video_html = (
-                    '<div class="missing">Unable to load video</div>'
-                )
-
-        else:
-            video_html = (
-                '<div class="missing">'
-                'Video not available for this view'
-                '</div>'
-            )
-
-        cards += (
-            f'<div class="video-card">'
-            f'<h3>{html.escape(name)}</h3>'
-            f'{video_html}'
-            f'<div class="individual-controls">'
-            f'<button onclick="playOne({i})">▶ Play</button>'
-            f'<button class="stop" onclick="stopOne({i})">■ Stop</button>'
-            f'</div>'
-            f'<p>{html.escape(info[2])}</p>'
-            f'</div>'
-        )
-
-    page = f'''<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8">
-<style>
-body {{
-    margin:0;
-    background:#0e1117;
-    color:white;
-    font-family:Arial,sans-serif;
-}}
-.global-controls {{
-    display:flex;
-    gap:12px;
-    margin-bottom:20px;
-    flex-wrap:wrap;
-}}
-button {{
-    background:#168b55;
-    color:white;
-    border:0;
-    border-radius:7px;
-    padding:11px 19px;
-    cursor:pointer;
-    font-weight:bold;
-}}
-button.stop {{
-    background:#c0392b;
-}}
-.grid {{
-    display:grid;
-    grid-template-columns:1fr 1fr;
-    gap:20px;
-}}
-.video-card {{
-    background:#1c2029;
-    border-radius:12px;
-    padding:14px;
-    min-width:0;
-}}
-h3 {{
-    margin:0 0 12px;
-    font-size:19px;
-}}
-video {{
-    width:100%;
-    aspect-ratio:16/9;
-    background:black;
-    border-radius:8px;
-    object-fit:contain;
-}}
-.individual-controls {{
-    display:flex;
-    gap:10px;
-    margin-top:10px;
-}}
-p {{
-    color:#b8c0cc;
-    font-size:13px;
-    margin-bottom:2px;
-}}
-.missing {{
-    height:180px;
-    display:flex;
-    align-items:center;
-    justify-content:center;
-    background:black;
-    color:#ff7777;
-}}
-@media(max-width:650px) {{
-    .grid {{
-        grid-template-columns:1fr;
-    }}
-}}
-</style>
-</head>
-<body>
-<div class="global-controls">
-<button onclick="playAll()">▶ PLAY ALL 4 VIDEOS</button>
-<button class="stop" onclick="stopAll()">■ STOP ALL</button>
-</div>
-<div class="grid">{cards}</div>
-<script>
-function playOne(i) {{
-    const v=document.getElementById("video"+i);
-    if(v){{v.play().catch(()=>{{}});}}
-}}
-function stopOne(i) {{
-    const v=document.getElementById("video"+i);
-    if(v){{v.pause();v.currentTime=0;}}
-}}
-function playAll() {{
-    for(let i=0;i<4;i++)playOne(i);
-}}
-function stopAll() {{
-    for(let i=0;i<4;i++)stopOne(i);
-}}
-</script>
-</body>
-</html>'''
-
-    components.html(page, height=850, scrolling=True)
-
+        with columns[index % 2]:
+            st.markdown(f"**{name}**")
+            if path.is_file() and path.stat().st_size > 0:
+                browser_path = ensure_browser_video(path)
+                st.video(str(browser_path))
+            else:
+                st.warning("Video not available for this view.")
+            st.caption(info[2])
 
 def save_upload(upload, destination):
     suffix = Path(upload.name).suffix.lower()
