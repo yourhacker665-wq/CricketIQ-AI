@@ -699,9 +699,29 @@ def process_one_view(
             points_full = {}
 
             if crop.size:
+                # Bound MediaPipe inference dimensions to reduce cloud load.
+                # The rendered/exported video remains at original resolution.
+                crop_h, crop_w = crop.shape[:2]
+                pose_max_dim = 640
+                pose_scale = min(
+                    1.0,
+                    pose_max_dim / float(max(crop_w, crop_h))
+                )
+
+                if pose_scale < 1.0:
+                    pose_frame = cv2.resize(
+                        crop,
+                        (
+                            max(1, int(round(crop_w * pose_scale))),
+                            max(1, int(round(crop_h * pose_scale)))
+                        ),
+                        interpolation=cv2.INTER_AREA
+                    )
+                else:
+                    pose_frame = crop
 
                 rgb = cv2.cvtColor(
-                    crop,
+                    pose_frame,
                     cv2.COLOR_BGR2RGB
                 )
 
@@ -720,17 +740,20 @@ def process_one_view(
                 )
 
                 if result.pose_landmarks:
-
+                    pose_h, pose_w = pose_frame.shape[:2]
                     crop_points = _landmark_points(
                         result.pose_landmarks[0],
-                        crop.shape[1],
-                        crop.shape[0]
+                        pose_w,
+                        pose_h
                     )
+
+                    inv_scale_x = crop_w / float(pose_w)
+                    inv_scale_y = crop_h / float(pose_h)
 
                     points_full = {
                         key: (
-                            value[0] + cx1,
-                            value[1] + cy1
+                            int(round(value[0] * inv_scale_x)) + cx1,
+                            int(round(value[1] * inv_scale_y)) + cy1
                         )
                         for key, value in crop_points.items()
                     }
