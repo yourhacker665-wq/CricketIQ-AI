@@ -471,8 +471,7 @@ def show_four_videos(run_dir):
         with columns[index % 2]:
             st.markdown(f"**{name}**")
             if path.is_file() and path.stat().st_size > 0:
-                browser_path = ensure_browser_video(path)
-                st.video(str(browser_path))
+                st.video(str(path))
             else:
                 st.warning("Video not available for this view.")
             st.caption(info[2])
