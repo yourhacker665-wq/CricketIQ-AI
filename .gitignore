@@ -1,0 +1,29 @@
+
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Video files
+*.mp4
+*.mov
+*.avi
+*.mkv
+
+# Generated outputs
+uploads/
+outputs/
+processed/
+reports/
+optimized_inputs/
+
+# Temporary files
+*.tmp
+.DS_Store
+
+# Private settings
+.streamlit/secrets.toml
+*.csv
+*_backup.py
+criiq_runs/
