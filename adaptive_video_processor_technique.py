@@ -172,73 +172,73 @@ def _bbox_from_result(result, frame_shape):
 
 def _scan_target_track(video_path, yolo_model, progress_callback=None):
     cap = cv2.VideoCapture(str(video_path))
-
     if not cap.isOpened():
         raise RuntimeError(f"Cannot open video: {video_path}")
 
     total = int(cap.get(cv2.CAP_PROP_FRAME_COUNT)) or 1
-
     selected = []
     frame_index = 0
+    detection_stride = 3
 
     while True:
         ok, frame = cap.read()
-
         if not ok:
             break
 
-        try:
-            result = yolo_model.track(
-                frame,
-                persist=True,
-                tracker="bytetrack.yaml",
-                classes=[0],
-                conf=0.25,
-                iou=0.50,
-                imgsz=640,
-                max_det=10,
-                verbose=False
-            )[0]
+        if frame_index % detection_stride == 0:
+            try:
+                result = yolo_model.track(
+                    frame,
+                    persist=True,
+                    tracker="bytetrack.yaml",
+                    classes=[0],
+                    conf=0.25,
+                    iou=0.50,
+                    imgsz=512,
+                    max_det=6,
+                    verbose=False
+                )[0]
+                bbox, track_id = _bbox_from_result(result, frame.shape)
+            except Exception:
+                bbox, track_id = None, None
 
-            bbox, track_id = _bbox_from_result(
-                result,
-                frame.shape
-            )
-
-        except Exception:
-            bbox, track_id = None, None
-
-        if bbox is not None:
-            selected.append(
-                (frame_index, bbox, track_id)
-            )
+            if bbox is not None:
+                selected.append((frame_index, bbox, track_id))
 
         frame_index += 1
-
-        if progress_callback and frame_index % 30 == 0:
+        if progress_callback and frame_index % 60 == 0:
             progress_callback(
                 min(0.25, 0.25 * frame_index / total),
                 f"Finding bowler: {frame_index}/{total}"
             )
 
     cap.release()
-
     if not selected:
         return {}
 
     counts = {}
-
     for _, _, tid in selected:
         counts[tid] = counts.get(tid, 0) + 1
 
     best_id = max(counts, key=counts.get)
+    track_points = [
+        (idx, bbox) for idx, bbox, tid in selected if tid == best_id
+    ]
 
-    return {
-        idx: bbox
-        for idx, bbox, tid in selected
-        if tid == best_id
-    }
+    boxes_by_frame = {}
+    point_index = 0
+    for frame_no in range(total):
+        while (
+            point_index + 1 < len(track_points)
+            and abs(track_points[point_index + 1][0] - frame_no)
+            <= abs(track_points[point_index][0] - frame_no)
+        ):
+            point_index += 1
+        detected_frame, detected_box = track_points[point_index]
+        if abs(detected_frame - frame_no) <= detection_stride:
+            boxes_by_frame[frame_no] = detected_box
 
+    return boxes_by_frame
 
 def _landmark_points(pose_landmarks, width, height):
     points = {}
@@ -903,6 +903,14 @@ def process_uploaded_views(
             0.01,
             "Loading AI models..."
         )
+
+    # Limit CPU thread fan-out on small cloud containers.
+    try:
+        import torch
+        torch.set_num_threads(1)
+        torch.set_num_interop_threads(1)
+    except Exception:
+        pass
 
     yolo_model = YOLO(
         str(yolo_path)
